@@ -207,6 +207,20 @@ project.export_video("out.mp4", remote_host="http://<Windows-IP>:8765")
 
 验证环境：macOS（Apple Silicon），Python 3.13.12，ffmpeg 8.1，剪映专业版 11.4.2。
 
+### 7.3 可复跑的自检（推荐在换机 / 升级剪映后执行）
+
+上表是**一次性的人工验证记录**；日常自检请用仓库自带脚本，它把这套检查固化了下来：
+
+```bash
+bash run.sh examples/verify_macos_draft.py            # 保留草稿，便于人工打开确认
+bash run.sh examples/verify_macos_draft.py --clean    # 跑完自动清理
+```
+
+脚本会：生成含视频 + 音频 + 动画文本的草稿 → 校验 `draft_info.json` / `draft_content.json` 双写是否正常
+→ 校验 `draft_meta_info.json` 的 `draft_name` / `draft_fold_path` / `draft_root_path` / `tm_duration` 是否已填
+→ 打印下一步的人工确认指引。退出码 `0` 表示全部通过，`1` 表示字段缺失，`2` 表示前置条件不满足。
+
+
 ---
 
 ## 八、安全与合规说明

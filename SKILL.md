@@ -36,10 +36,15 @@ For generic editing requests, always follow the "Quick Edit Runtime Template" an
 cd <SKILL_ROOT>          # 本 Skill 的安装目录
 
 bash run.sh --doctor                                   # 环境诊断：解释器/依赖/ffmpeg/剪映
+bash run.sh examples/verify_macos_draft.py             # 草稿真机自检（生成→校验→剪映识别）
 bash run.sh scripts/draft_inspector.py list --limit 10
 bash run.sh scripts/api_validator.py --json
 bash run.sh tools/export/macos_exporter.py --list
 ```
+
+**判断草稿是否被剪映接受，不需要屏幕权限**：读剪映自己的索引
+`~/Movies/JianyingPro/User Data/Projects/com.lveditor.draft/root_meta_info.json`，
+其 `all_draft_store` 中出现草稿名即表示已登记。
 
 首次使用先初始化环境（默认在 `<SKILL_ROOT>/.venv` 创建隔离环境并安装依赖）：
 
@@ -117,6 +122,7 @@ Refer to these for complete workflows:
 - [examples/cloud_video_music_tts_demo.py](examples/cloud_video_music_tts_demo.py) - Cloud video + cloud BGM + TTS/subtitle alignment.
 - [examples/web_to_video_intro_demo.py](examples/web_to_video_intro_demo.py) - Web-to-Video intro demo (HTML animation -> timeline clip).
 - [examples/robust_auto_export.py](examples/robust_auto_export.py) - Stable export workflow and failure handling.
+- [examples/verify_macos_draft.py](examples/verify_macos_draft.py) - **macOS**: real-device self-check (build a draft -> verify files & meta fields -> confirm JianYing picks it up).
 - [examples/auto_exposure_align_demo.py](examples/auto_exposure_align_demo.py) - CV-assisted exposure alignment workflow.
 - [examples/video_transcribe_and_match.py](examples/video_transcribe_and_match.py) - **Advanced**: AI-driven workflow (Transcribe Video -> Match B-Roll via AI semantics -> Assemble Draft).
 
