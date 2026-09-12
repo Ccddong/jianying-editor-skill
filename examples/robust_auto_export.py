@@ -1,6 +1,20 @@
 # -*- coding: utf-8 -*-
 import os
 import sys
+
+# ========== 0. 平台守卫（macOS / Linux 友好退出） ==========
+# 本脚本依赖 Windows UIAutomation（uiautomation / comtypes / winreg）驱动剪映专业版导出，
+# 仅 Windows 可用。在非 Windows 平台给出可读提示，避免 ImportError 堆栈。
+if sys.platform != "win32":
+    print("=" * 66)
+    print("  [跳过] robust_auto_export.py 是 Windows 专属脚本")
+    print("  依赖: uiautomation / comtypes / winreg —— 均为 Windows-only")
+    print("  macOS 请改用:")
+    print("    - 生成草稿后由剪映手动导出（见 scripts/core/macos_ops.py 的引导）")
+    print("    - 或 tools/export/macos_exporter.py（AppleScript UI 自动化）")
+    print("=" * 66)
+    raise SystemExit(2)
+
 import time
 import shutil
 import argparse

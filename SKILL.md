@@ -1,7 +1,8 @@
 ---
 name: jianying-editor
-description: 剪映 (JianYing) AI自动化剪辑的高级封装 API。支持录屏、素材导入、字幕生成、Web 动效合成及项目导出。
+description: 剪映专业版（JianYing / JianyingPro）自动化剪辑 API：创建与修改剪映草稿、导入素材、批量加字幕/文本、关键帧动画、滤镜特效转场、录屏与智能变焦、Web 动效转视频、TTS 配音与配乐检索、草稿导出为 MP4/SRT、模板克隆。已做 macOS 适配。触发词：剪映自动化、剪映草稿、剪映脚本、自动剪辑、批量加字幕、剪映导出、视频剪辑自动化、jianying editor、draft automation。
 version: 1.0.0
+agent_created: true
 metadata:
   openclaw:
     requires:
@@ -26,6 +27,46 @@ Draft inspector CLI:
 `python <SKILL_ROOT>/scripts/draft_inspector.py summary --name "DraftName"`
 `python <SKILL_ROOT>/scripts/draft_inspector.py show --name "DraftName" --kind content --json`
 For generic editing requests, always follow the "Quick Edit Runtime Template" and "Acceptance Checklist" in that playbook.
+
+## 🍎 macOS 运行须知（必读）
+
+**在 macOS 上请勿使用裸 `python`** —— 系统解释器不含本 Skill 依赖。统一走 `run.sh` 入口：
+
+```bash
+cd <SKILL_ROOT>          # 本 Skill 的安装目录
+
+bash run.sh --doctor                                   # 环境诊断：解释器/依赖/ffmpeg/剪映
+bash run.sh scripts/draft_inspector.py list --limit 10
+bash run.sh scripts/api_validator.py --json
+bash run.sh tools/export/macos_exporter.py --list
+```
+
+首次使用先初始化环境（默认在 `<SKILL_ROOT>/.venv` 创建隔离环境并安装依赖）：
+
+```bash
+bash setup_macos.sh
+```
+
+`run.sh` 自动完成三件事：设置 `JY_SKILL_ROOT`、按序探测含依赖的解释器
+（`$JY_PYTHON` → `<SKILL_ROOT>/.venv` → WorkBuddy 托管环境 → 系统 `python3`，可用 `JY_PYTHON` 显式覆盖）、
+把 ffmpeg/ffprobe 注入 PATH。
+
+在 Python 脚本内引用本 Skill 时，使用标准初始化片段并设置：
+
+```python
+skill_root = os.environ["JY_SKILL_ROOT"]        # run.sh 已注入
+```
+
+### macOS 能力边界（重要）
+
+| 能力 | macOS 支持情况 |
+|------|---------------|
+| 草稿创建 / 修改 / 克隆 / 素材导入 / 字幕 / 关键帧 / 特效 | ✅ 完整可用 |
+| 录屏与智能变焦 | ✅ 用 `tools/recording/macos_recorder.py` |
+| 草稿导出 | ⚠️ 自动导出为实验性：`tools/export/macos_exporter.py`（AppleScript 驱动 ⌘E，需剪映真机在位）；稳定路径是 `remote_host` 指向 Windows Export Agent |
+| `examples/robust_auto_export.py` | ❌ Windows 专属（自动退出并给出提示，属预期行为） |
+
+环境初始化与故障排查见 [INSTALL-macOS.md](INSTALL-macOS.md)；一键自检 `bash setup_macos.sh`。
 
 ## 🚨 重要开发原则 (CRITICAL DEVELOPER RULES)
 1.  **脚本位置**：**禁止在 Skill 内部目录创建剪辑脚本**。所有的剪辑逻辑实现代码（`.py` 脚本）必须存放在用户当前项目的**根目录**（或子目录，如 `scripts/`），以保持 Skill 库的纯净和可移植性。
@@ -55,7 +96,8 @@ Read the individual rule files for specific tasks and constraints:
 - 旁白与字幕对齐：`rules/text.md` + `rules/audio-voice.md` -> `examples/cloud_video_music_tts_demo.py`
 - 剪映深度思考写稿 + 曼波讲故事 1.2x + 时间线：`project.add_ai_voiceover(...)` -> `rules/audio-voice.md`
 - 录屏与智能变焦：`rules/recording.md` -> `tools/recording/recorder.py` (Windows) / `tools/recording/macos_recorder.py` (macOS)
-- 批量导出/无头导出：`rules/core.md` + `rules/cli.md` -> `examples/robust_auto_export.py`
+- 批量导出/无头导出：`rules/core.md` + `rules/cli.md` -> `examples/robust_auto_export.py`（Windows 专属）
+- **macOS 导出**：见 `INSTALL-macOS.md` —— `tools/export/macos_exporter.py`（AppleScript 辅助，实验性）或配置 `remote_host` 走 Windows Export Agent
 - 影视解说生成：`rules/generative.md` -> `scripts/movie_commentary_builder.py`
 
 ## 📖 经典示例 (Examples)

@@ -1,4 +1,6 @@
-uiautomation==2.0.20
+# Windows 专属：剪映导出 UI 自动化，依赖 pywin32/comtypes，macOS 与 Linux 无法安装
+# 核心库已内置平台判断（pyJianYingDraft/__init__.py 仅在 win32 下导入 jianying_controller）
+uiautomation==2.0.20; sys_platform == "win32"
 playwright==1.52.0
 pynput==1.7.7
 pymediainfo==7.0.1

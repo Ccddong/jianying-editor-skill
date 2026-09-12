@@ -25,3 +25,9 @@ scripts/cloud_cache/
 
 # Assets (large synced files - keep tracked manually)
 # assets/jy_sync/
+
+# Isolated env created by setup_macos.sh
+.venv/
+
+# 本地生成的上游补丁（改动已直接体现在代码中，不入库）
+macos-support.patch

@@ -184,7 +184,44 @@ class JyProject(JyProjectBase, MediaOpsMixin, TextOpsMixin, VfxOpsMixin, Mocking
                     "hint": "需要配置 remote_host 指向 Windows Export Agent"
                 }
         else:
-            # Windows 本地导出
+            # Windows 本地导出（依赖 pyJianYingDraft.JianyingController + uiautomation）
+            if draft is None:
+                return {"status": "error", "error": "pyJianYingDraft 未正确加载"}
+
+            res_map = {
+                "480": draft.ExportResolution.RES_480P,
+                "720": draft.ExportResolution.RES_720P,
+                "1080": draft.ExportResolution.RES_1080P,
+                "2K": draft.ExportResolution.RES_2K,
+                "4K": draft.ExportResolution.RES_4K,
+                "8K": draft.ExportResolution.RES_8K,
+            }
+            fr_map = {
+                "24": draft.ExportFramerate.FR_24,
+                "25": draft.ExportFramerate.FR_25,
+                "30": draft.ExportFramerate.FR_30,
+                "50": draft.ExportFramerate.FR_50,
+                "60": draft.ExportFramerate.FR_60,
+            }
+
+            target_res = res_map.get(str(resolution).upper())
+            target_fr = fr_map.get(str(fps))
+
+            output_dir = os.path.dirname(os.path.abspath(output_path))
+            if output_dir and not os.path.exists(output_dir):
+                os.makedirs(output_dir, exist_ok=True)
+
+            try:
+                print(f"🔄 正在本地导出（Windows）: {self.name}")
+                controller = draft.JianyingController()
+                controller.export_draft(
+                    self.name, output_path, resolution=target_res, framerate=target_fr
+                )
+                print(f"✅ 导出完成: {output_path}")
+                return {"status": "success", "output": output_path}
+            except Exception as e:
+                print(f"❌ 导出失败: {e}")
+                return {"status": "failed", "error": str(e)}
 
     @staticmethod
     def get_screen_recorder(output_dir: str = None):
