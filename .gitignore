@@ -31,3 +31,6 @@ scripts/cloud_cache/
 
 # 本地生成的上游补丁（改动已直接体现在代码中，不入库）
 macos-support.patch
+
+# 云端素材下载缓存（cloud_manager.py）
+.cloud_cache/

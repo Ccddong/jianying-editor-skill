@@ -3,6 +3,7 @@ import csv
 import ipaddress
 import os
 import re
+import tempfile
 from typing import Dict, Optional
 from urllib.parse import parse_qs, urlparse
 
@@ -12,17 +13,57 @@ from utils.logging_utils import setup_logger
 
 SKILL_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORKSPACE_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(SKILL_ROOT)))
-CACHE_DIR = os.path.join(WORKSPACE_ROOT, "cloud_cache")
 MAX_DOWNLOAD_BYTES = int(CONFIG.cloud_max_mb * 1024 * 1024)
 ALLOWED_SCHEMES = {"http", "https"}
 logger = setup_logger("cloud_manager")
+
+
+def _is_writable_dir(path: str) -> bool:
+    try:
+        os.makedirs(path, exist_ok=True)
+        probe = os.path.join(path, ".write_probe")
+        with open(probe, "w") as fh:
+            fh.write("")
+        os.remove(probe)
+        return True
+    except Exception:
+        return False
+
+
+def _resolve_cache_dir() -> str:
+    """解析云端素材缓存目录。
+
+    历史实现固定用 `上溯三层(SKILL_ROOT)` 推算工作区，仅在
+    `<workspace>/skills/<skill>` 这种目录布局下才成立；一旦技能安装在其它位置
+    （例如 `/Volumes/x/skill-name`），会解析出 `/Volumes/cloud_cache` 这类不可写的
+    路径并直接抛 PermissionError。
+
+    现在的顺序：`$JY_CLOUD_CACHE` → `<SKILL_ROOT>/.cloud_cache` → 旧的工作区推算
+    （仅当可写）→ 系统临时目录。保证任何布局下都能拿到可用目录。
+    """
+    candidates = []
+    env_dir = os.getenv("JY_CLOUD_CACHE", "").strip()
+    if env_dir:
+        candidates.append(env_dir)
+    candidates.append(os.path.join(SKILL_ROOT, ".cloud_cache"))
+    candidates.append(os.path.join(WORKSPACE_ROOT, "cloud_cache"))
+    candidates.append(os.path.join(tempfile.gettempdir(), "jianying_cloud_cache"))
+
+    for path in candidates:
+        if _is_writable_dir(path):
+            return path
+
+    raise RuntimeError("无法找到可写的云端素材缓存目录，请设置 JY_CLOUD_CACHE")
+
+
+CACHE_DIR = _resolve_cache_dir()
 
 
 class CloudManager:
     def __init__(self):
         self.assets = self._load_database()
         if not os.path.exists(CACHE_DIR):
-            os.makedirs(CACHE_DIR)
+            os.makedirs(CACHE_DIR, exist_ok=True)
 
     def _load_database(self) -> Dict[str, dict]:
         assets: Dict[str, dict] = {}

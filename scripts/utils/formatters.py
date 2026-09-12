@@ -84,7 +84,7 @@ except ImportError:
 
     def tim(v):
         if isinstance(v, (int, float)):
-            return int(v * 1000000)
+            return int(round(v * 1000000))
         return 0
 
 
@@ -99,20 +99,26 @@ def safe_tim(inp: Union[str, int, float]) -> int:
     # 约定：
     # - int 统一视为“微秒”，避免 200000us 被误判为 200000s
     # - float 视为“秒”
+    #
+    # 精度说明（重要）：秒→微秒必须用 round 而非 int 截断。
+    # 例如 32.318 * 1e6 == 32317999.999999996，截断得 32317999（少 1µs），
+    # 而相邻片段若按不同路径取整，就会出现 1µs 级重叠，
+    # 触发 `SegmentOverlap: New segment overlaps with existing segment`
+    # —— 表现为"时间轴上明明首尾相接却报重叠"。
     if isinstance(inp, int):
         return int(inp)
     if isinstance(inp, float):
-        return int(inp * 1000000)
+        return int(round(inp * 1000000))
 
     if isinstance(inp, str) and ":" in inp:
         try:
             parts = inp.split(":")
             if len(parts) == 3:  # HH:MM:SS
                 h, m, s = map(float, parts)
-                return int((h * 3600 + m * 60 + s) * 1000000)
+                return int(round((h * 3600 + m * 60 + s) * 1000000))
             elif len(parts) == 2:  # MM:SS
                 m, s = map(float, parts)
-                return int((m * 60 + s) * 1000000)
+                return int(round((m * 60 + s) * 1000000))
         except Exception:
             pass
     if isinstance(inp, str):
@@ -138,10 +144,10 @@ def safe_tim(inp: Union[str, int, float]) -> int:
                 total_us += value * unit_scale[unit]
                 pos = match.end()
             if pos == len(s):
-                return int(total_us)
+                return int(round(total_us))
         # 纯数字字符串按秒处理
         if s.replace(".", "", 1).isdigit():
-            return int(float(s) * 1000000)
+            return int(round(float(s) * 1000000))
     return tim(inp)
 
 

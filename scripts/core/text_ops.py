@@ -96,6 +96,26 @@ class TextOpsMixin:
                 seg.add_animation(loop_enum, duration=anim_loop_duration)
 
         self.script.add_segment(seg, track_name)
+
+        # 补登记文本片段的附属素材。
+        #
+        # `MediaSegment.__init__` 会把 `speed.global_id` 放进 `extra_material_refs`，
+        # 但 `ScriptFile.add_segment` 只在 VideoSegment / AudioSegment 分支里
+        # `materials.speeds.append(...)`，TextSegment 分支漏了这一步；
+        # 而 `animations_instance` 在不同版本上的登记也不完整。
+        # 漏登记的结果是草稿里留下悬空引用 —— 剪映打开时提示"素材丢失"，
+        # 字幕可能整条不显示。此处做幂等补登记。
+        materials = self.script.materials
+        speed = getattr(seg, "speed", None)
+        speeds = getattr(materials, "speeds", None)
+        if speed is not None and speeds is not None and speed not in speeds:
+            speeds.append(speed)
+
+        anim = getattr(seg, "animations_instance", None)
+        animations = getattr(materials, "animations", None)
+        if anim is not None and animations is not None and anim not in animations:
+            animations.append(anim)
+
         return seg
 
     def add_narrated_subtitles(
