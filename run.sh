@@ -82,7 +82,21 @@ if [ "${1:-}" = "--doctor" ]; then
   echo -n "ffmpeg       : "
   command -v ffmpeg >/dev/null 2>&1 && ffmpeg -version 2>/dev/null | head -1 || echo "❌ 未安装（录屏/时长解析需要）"
   echo -n "剪映应用     : "
-  if [ -d "/Applications/剪映专业版.app" ] || [ -d "/Applications/JianyingPro.app" ]; then echo "✅ 已安装"; else echo "❌ 未安装"; fi
+  JY_APP=""
+  for c in "/Applications/VideoFusion-macOS.app" "/Applications/JianyingPro.app" \
+           "/Applications/剪映专业版.app" "$HOME/Applications/VideoFusion-macOS.app"; do
+    [ -d "$c" ] && { JY_APP="$c"; break; }
+  done
+  if [ -z "$JY_APP" ]; then
+    # 兜底：按 bundle id 用 Spotlight 查找（可覆盖外置卷等自定义位置）
+    JY_APP="$(mdfind "kMDItemCFBundleIdentifier == 'com.lemon.lvpro'" 2>/dev/null | head -1)"
+  fi
+  if [ -n "$JY_APP" ]; then
+    JY_VER="$(defaults read "$JY_APP/Contents/Info.plist" CFBundleShortVersionString 2>/dev/null || echo '?')"
+    echo "✅ $JY_APP (v$JY_VER)"
+  else
+    echo "❌ 未安装"
+  fi
   echo "草稿目录     : $HOME/Movies/JianyingPro/User Data/Projects/com.lveditor.draft"
   echo "平台         : $(uname -s) $(uname -m)"
   exit 0

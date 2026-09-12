@@ -63,8 +63,16 @@ skill_root = os.environ["JY_SKILL_ROOT"]        # run.sh 已注入
 |------|---------------|
 | 草稿创建 / 修改 / 克隆 / 素材导入 / 字幕 / 关键帧 / 特效 | ✅ 完整可用 |
 | 录屏与智能变焦 | ✅ 用 `tools/recording/macos_recorder.py` |
-| 草稿导出 | ⚠️ 自动导出为实验性：`tools/export/macos_exporter.py`（AppleScript 驱动 ⌘E，需剪映真机在位）；稳定路径是 `remote_host` 指向 Windows Export Agent |
+| 剪映识别生成的草稿 | ✅ 真机已验证（剪映 11.4.2 自动登记进草稿列表）|
+| 草稿导出 | ⚠️ 自动导出为实验性：`tools/export/macos_exporter.py`（AppleScript 驱动 ⌘E）。**硬性前提：需在 系统设置→隐私与安全性 中授予「辅助功能」+「自动化(系统事件)」权限**，否则报 -10004；未授权时请手动在剪映内导出。另一稳定路径是 `remote_host` 指向 Windows Export Agent |
 | `examples/robust_auto_export.py` | ❌ Windows 专属（自动退出并给出提示，属预期行为） |
+
+macOS 实现要点（避免重复踩坑）：
+
+- **剪映 .app 目录名是 `VideoFusion-macOS.app`（bundle id `com.lemon.lvpro`）**，不是 `JianyingPro.app`；探测请走 bundle id。
+- macOS 剪映的草稿内容文件名为 **`draft_info.json`**（Windows 为 `draft_content.json`）；本 Skill 在 macOS 上两者同时写出，确保剪映能定位内容。
+- 保存时会回填 `draft_meta_info.json` 的 `draft_name` / `draft_fold_path` / `draft_root_path` / `tm_duration`（上游的静态模板这些字段为空）。
+- `drafts_root` 为 `~/Movies/JianyingPro/User Data/Projects/com.lveditor.draft`。
 
 环境初始化与故障排查见 [INSTALL-macOS.md](INSTALL-macOS.md)；一键自检 `bash setup_macos.sh`。
 

@@ -75,6 +75,7 @@ class JyProject(JyProjectBase, MediaOpsMixin, TextOpsMixin, VfxOpsMixin, Mocking
         self.script.save()
         self._patch_cloud_material_ids()
         self._force_activate_adjustments()
+        self._patch_draft_meta_fields()
 
         draft_path = os.path.join(self.root, self.name)
         if os.path.exists(draft_path):
@@ -89,6 +90,75 @@ class JyProject(JyProjectBase, MediaOpsMixin, TextOpsMixin, VfxOpsMixin, Mocking
             print(f"✅ Project '{self.name}' saved and patched.")
 
         return {"status": "SUCCESS", "draft_path": draft_path, "platform": "macos" if IS_MACOS else "windows"}
+
+    def _patch_draft_meta_fields(self):
+        """补全 draft_meta_info.json 的动态字段。
+
+        上游 pyJianYingDraft 只把 assets/draft_meta_info.json 作为静态模板整份复制
+        （见 vendor/pyJianYingDraft/draft_folder.py），draft_name / draft_fold_path /
+        draft_root_path / tm_duration 全部保持空值。剪映的草稿列表依赖这些字段定位
+        草稿，留空可能导致草稿不显示或显示为空名称，故在保存后补齐。
+        """
+        import json as _json
+
+        draft_path = os.path.join(self.root, self.name)
+        meta_path = os.path.join(draft_path, "draft_meta_info.json")
+        if not os.path.exists(meta_path):
+            return
+
+        try:
+            with open(meta_path, encoding="utf-8") as fh:
+                meta = _json.load(fh)
+        except Exception:
+            return
+
+        # 总时长：取所有轨道 segment 的 end 最大值（微秒）
+        duration = 0
+        content_path = os.path.join(draft_path, "draft_content.json")
+        try:
+            with open(content_path, encoding="utf-8") as fh:
+                content = _json.load(fh)
+            for track in content.get("tracks", []):
+                for seg in track.get("segments", []):
+                    tr = seg.get("target_timerange") or {}
+                    end = int(tr.get("start", 0)) + int(tr.get("duration", 0))
+                    duration = max(duration, end)
+        except Exception:
+            pass
+
+        meta["draft_name"] = self.name
+        meta["draft_fold_path"] = draft_path
+        meta["draft_root_path"] = self.root
+        meta["tm_duration"] = duration
+
+        # 草稿位于外置卷时记录卷名，便于剪映定位；内置盘保持空值
+        if draft_path.startswith("/Volumes/"):
+            parts = draft_path.split("/")
+            meta["draft_removable_storage_device"] = parts[2] if len(parts) > 2 else ""
+        else:
+            meta["draft_removable_storage_device"] = ""
+
+        try:
+            with open(meta_path, "w", encoding="utf-8") as fh:
+                _json.dump(meta, fh, ensure_ascii=False, indent=4)
+        except Exception:
+            return
+
+        # macOS 剪映的草稿索引（Projects/com.lveditor.draft/root_meta_info.json）
+        # 把 draft_json_file 指向 draft_info.json，而本库生成的是 Windows 命名的
+        # draft_content.json。此处补写一份同名副本，确保剪映能定位草稿内容。
+        if IS_MACOS:
+            src = os.path.join(draft_path, "draft_content.json")
+            dst = os.path.join(draft_path, "draft_info.json")
+            try:
+                if os.path.exists(src):
+                    import shutil as _shutil
+
+                    _shutil.copyfile(src, dst)
+            except Exception:
+                pass
+
+        self._draft_meta_patched = True
 
     def export_video(self, output_path: str, resolution: str = "1080", fps: str = "30",
                    remote_host: str = None) -> dict:

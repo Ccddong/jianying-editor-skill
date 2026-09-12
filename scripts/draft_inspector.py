@@ -50,7 +50,11 @@ def cmd_show(root: str, name: Optional[str], path: Optional[str], kind: str) -> 
         draft_path = found["path"]
         draft_name = found["name"]
 
-    content_path = os.path.join(draft_path, "draft_content.json")
+    # macOS 剪映使用 draft_info.json，Windows 使用 draft_content.json。
+    # 剪映编辑草稿后只会更新前者，故优先读取它，避免读到过期内容。
+    content_path = os.path.join(draft_path, "draft_info.json")
+    if not os.path.exists(content_path):
+        content_path = os.path.join(draft_path, "draft_content.json")
     meta_path = os.path.join(draft_path, "draft_meta_info.json")
 
     data: Dict[str, Any] = {"name": draft_name, "path": draft_path}

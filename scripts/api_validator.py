@@ -42,6 +42,122 @@ def check_ffprobe() -> bool:
     return False
 
 
+# --------------------------------------------------------------------------
+# 剪映安装检测（macOS）
+# --------------------------------------------------------------------------
+
+JY_BUNDLE_IDS = ["com.lemon.lvpro", "com.lemon.lv", "com.lemon.capcut"]
+JY_APP_CANDIDATES = [
+    "/Applications/VideoFusion-macOS.app",
+    "/Applications/JianyingPro.app",
+    "/Applications/剪映专业版.app",
+]
+JY_PROCESS_NAMES = ["VideoFusion-macOS", "JianyingPro", "剪映专业版", "CapCut"]
+
+
+def _find_jy_app() -> str:
+    """定位剪映 .app：bundle id 扫描（标准位置优先）→ 静态候选路径。"""
+    hits = []
+    for bid in JY_BUNDLE_IDS:
+        try:
+            res = subprocess.run(
+                ["mdfind", "kMDItemCFBundleIdentifier == '%s'" % bid],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                timeout=10,
+            )
+            hits += [
+                ln.strip()
+                for ln in (res.stdout or "").splitlines()
+                if ln.strip().endswith(".app") and os.path.isdir(ln.strip())
+            ]
+        except Exception:
+            continue
+    if hits:
+        # 同一台机器可能并存多份剪映，标准位置优先，避免选中旧副本
+        return sorted(
+            set(hits), key=lambda p: (0 if p.startswith("/Applications/") else 1, p)
+        )[0]
+    for p in JY_APP_CANDIDATES:
+        if os.path.isdir(p):
+            return p
+    return ""
+
+
+def _app_version(app_path: str) -> str:
+    try:
+        res = subprocess.run(
+            ["defaults", "read", os.path.join(app_path, "Contents", "Info.plist"),
+             "CFBundleShortVersionString"],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=5,
+        )
+        return res.stdout.strip()
+    except Exception:
+        return ""
+
+
+def check_jianying() -> dict:
+    """检测剪映安装与导出前置条件（仅 macOS 有意义）。"""
+    if sys.platform != "darwin":
+        return {"platform": sys.platform, "checked": False}
+
+    app = _find_jy_app()
+    running = False
+    for name in JY_PROCESS_NAMES:
+        try:
+            if subprocess.run(["pgrep", "-x", name],
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                              timeout=5).returncode == 0:
+                running = True
+                break
+        except Exception:
+            continue
+
+    # 自动化权限（导出依赖 System Events 注入快捷键）
+    automation_ok = False
+    try:
+        res = subprocess.run(
+            ["osascript", "-e",
+             'tell application "System Events" to get name of every process'],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=15,
+        )
+        automation_ok = res.returncode == 0 and bool(res.stdout.strip())
+    except Exception:
+        automation_ok = False
+
+    drafts_ok = False
+    try:
+        from core.macos_ops import get_jianying_drafts_root_macos
+
+        root = get_jianying_drafts_root_macos()
+        drafts_ok = bool(root) and os.path.isdir(root) and os.access(root, os.W_OK)
+    except Exception:
+        drafts_ok = False
+
+    info = {
+        "platform": sys.platform,
+        "checked": True,
+        "app_path": app,
+        "app_version": _app_version(app) if app else "",
+        "installed": bool(app),
+        "running": running,
+        "drafts_root_writable": drafts_ok,
+        "automation_permission": automation_ok,
+    }
+
+    if not app:
+        logger.warning("剪映未安装 —— 草稿可生成，但无法在剪映中打开或导出。")
+    else:
+        logger.info("剪映: %s (v%s) 运行中=%s", app, info["app_version"] or "?", running)
+    if running and not automation_ok:
+        logger.warning(
+            "缺少「自动化」权限 —— 自动导出不可用（需在 系统设置→隐私与安全性→自动化 "
+            "中允许控制「系统事件」）。草稿生成与编辑不受影响。"
+        )
+    return info
+
+
 def run_diagnostic(project_name: str, video_path: str, strict: bool = False) -> tuple[int, dict]:
     try:
         JyProject = _bootstrap_import()
@@ -52,6 +168,7 @@ def run_diagnostic(project_name: str, video_path: str, strict: bool = False) -> 
 
     logger.info("Starting JianYing skill diagnostic...")
     ffprobe_ok = check_ffprobe()
+    jianying_info = check_jianying()
     if strict and not ffprobe_ok:
         return 2, make_result(
             False,
@@ -102,6 +219,7 @@ def run_diagnostic(project_name: str, video_path: str, strict: bool = False) -> 
                 "video": video_path,
                 "ffprobe_ok": ffprobe_ok,
                 "video_exists": video_exists,
+                "jianying": jianying_info,
                 "save_result": save_result,
             },
         )
@@ -116,6 +234,7 @@ def run_diagnostic(project_name: str, video_path: str, strict: bool = False) -> 
                 "video": video_path,
                 "ffprobe_ok": ffprobe_ok,
                 "video_exists": video_exists,
+                "jianying": jianying_info,
             },
         )
 
